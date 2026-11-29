@@ -220,3 +220,34 @@
 | REQ-FUNC-004 (ML-прогноз) | Use Case, Activity, State, Sequence |
 | REQ-FUNC-005 (Конвертер) | Use Case |
 
+## 6. Модель статической архитектуры и развёртывания системы (UML)
+
+В рамках лабораторной работы №6 к документу SDD добавлены статические UML-диаграммы, детализирующие внутреннюю структуру кода, компонентные интерфейсы и физическое развёртывание системы «CurrencyForecast».
+
+### 6.1 Диаграмма классов (Class Diagram)
+Файл: `docs/uml/class.png`. Отражает объектную декомпозицию приложения по архитектурным слоям:
+- **Слой представления и API:** `ForecastViewModel` (управляет состоянием интерфейса через перечисление `ForecastState`: `IDLE`, `CHECKING_DATA`, `FETCHING_API`, `TRAINING_MODEL`, `PREDICTING`, `DISPLAYING`, `SAVED`, `ERROR`) и REST-контроллер `ForecastController` (`getForecast`, `saveForecast`).
+- **Слой бизнес-логики и ML:** координатор `RateService` (`getForecast`, `ensureHistory`, `saveForecast`), сервис машинного обучения `SmileModelService` (`isTrained`, `train`, `predict`) и клиент внешнего источника `ExternalRateClient` (`fetchRates`).
+- **Слой доступа к данным и доменные сущности:** интерфейсы репозиториев `RateHistoryRepository` и `ForecastRepository`, а также сущности `RateHistory` (`id`, `currencyPair`, `rate`, `rateDate`) и `Forecast` (`id`, `currencyPair`, `predictedRate`, `forecastDate`).
+
+### 6.2 Диаграмма компонентов (Component Diagram)
+Файл: `docs/uml/components.png`. Описывает модульную структуру и контракты взаимодействия (предоставляемые и требуемые интерфейсы):
+- `Web / Dashboard UI` запрашивает интерфейс прогнозирования у `Forecast Core (RateService)`.
+- `Forecast Core (RateService)` взаимодействует через интерфейсы с `ML Forecasting Module (Smile)` и `Rate & Forecast Repository`.
+- `Rate & Forecast Repository` использует интерфейс `PostgreSQL Database` для локального хранения и обращается к `External Rate API Client` при нехватке исторических данных.
+- `External Rate API Client` обращается к внешнему облачному сервису `External Rate API` по эндпоинту `GET /api/rates?currency={pair}`.
+
+### 6.3 Диаграмма развёртывания (Deployment Diagram)
+Файл: `docs/uml/deployments.png`. Определяет распределение программных артефактов по вычислительным узлам:
+- **`Application Server (JVM / Spring Boot)`:** исполняемый артефакт `currency-forecast.jar`, включающий внутренние компоненты `Web UI & ForecastController`, `RateService & API Client`, `Smile ML Engine` и `Forecast & History Domain`.
+- **`PostgreSQL Server (currency_forecast_db)`:** узел реляционной СУБД, с которым взаимодействует `RateService & API Client`.
+- **`External Rate Provider Cloud`:** внешний облачный узел со средой `Exchange Rate Web Service` и артефактом `Currency REST API (HTTPS / JSON)`.
+
+### 6.4 Связь статических моделей с требованиями SRS и ADR
+| Требование / Решение | UML-модель |
+|---|---|
+| REQ-FUNC-001, REQ-FUNC-002 (Получение и отображение курсов) | Class (`RateHistory`, `ExternalRateClient`), Component |
+| REQ-FUNC-004 (ML-прогнозирование на 7 дней) | Class (`RateService`, `SmileModelService`, `Forecast`), Component |
+| ADR-001, ADR-002 (Монолит Spring Boot + Smile + PostgreSQL) | Component, Deployment (`currency-forecast.jar`) |
+| ADR-004 (Фиксация статической архитектуры) | Class, Component, Deployment |
+
